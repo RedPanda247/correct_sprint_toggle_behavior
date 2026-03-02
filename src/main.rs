@@ -11,38 +11,42 @@ fn main() {
     let movement_keys: Box<[Key]> =
         vec![Key::KeyW, Key::KeyA, Key::KeyS, Key::KeyD].into_boxed_slice();
 
-    let mut movement_keys_state= vec![false; movement_keys.len()].into_boxed_slice();
+    let sprint_key = Key::ShiftLeft;
 
-    for (i, key) in movement_keys.iter().enumerate() {
-        println!("{:?}", movement_keys_state[i]);
-    }
-    movement_keys.iter().enumerate().for_each(|(i, key)| {
-        movement_keys_state[i] = !movement_keys_state[i];
-    });
+    let toggle_macro_key = Key::BackSlash;
 
-    return;
-
-    let macro_keys = Arc::new(Mutex::new(Keys {
-        movement_keys: vec![
-            new_key(Key::KeyW),
-            new_key(Key::KeyA),
-            new_key(Key::KeyS),
-            new_key(Key::KeyD),
-        ],
-        sprint_key: new_key(Key::ShiftLeft),
-        toggle_key: new_key(Key::BackSlash),
-    }));
+    let movement_keys_state = Arc::new(Mutex::new(
+        vec![false; movement_keys.len()].into_boxed_slice(),
+    ));
 
     let macro_state = Arc::new(Mutex::new(true));
 
+    let macro_state = Arc::new(AtomicBool::new(false));
+
+
+
+
+
     let x = Arc::new(Mutex::new(4));
+
+    let mut macro_state_clone = Arc::clone(&macro_state);
+
+    // let movement_keys_state_clone = Arc::clone(&movement_keys_state);
+
 
     grab(move |event| match event.event_type {
         EventType::KeyPress(key) => {
-            let macro_keys_clone = Arc::clone(&macro_keys);
+            // If macro toggle key was pressed
+            if key == toggle_macro_key {
+                // Toggle AtomicBool
+                macro_state.fetch_xor(true, Ordering::Relaxed);
+            }
+
+            // let movement_keys_state_clone = movement_keys_state.lock().unwrap();
 
             Some(event)
         }
+        EventType::KeyRelease(key) => Some(event),
         _ => Some(event),
     })
     .unwrap();

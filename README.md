@@ -1,4 +1,4 @@
-# The Finals Sprint Toggle
+# (Outdated README)The Finals Sprint Toggle
 
 A lightweight Windows background application that provides "The Finals"-style sprint toggle behavior for any game.
 
