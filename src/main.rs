@@ -23,13 +23,43 @@ fn main() {
 
     let macro_state = Arc::new(AtomicBool::new(true));
 
-    let virtual_sprint_state = Arc::new(AtomicBool::new(true));
+    let virtual_sprint_state = Arc::new(AtomicBool::new(false));
 
     let x = Arc::new(Mutex::new(4));
 
     let mut macro_state_clone = Arc::clone(&macro_state);
 
     // let movement_keys_state_clone = Arc::clone(&movement_keys_state);
+
+
+    let test_state = Arc::new(AtomicBool::new(false));
+
+
+    grab(move |event| {
+        match event.event_type {
+            println!("Pressed: {:?}", &key);
+            EventType::KeyPress(key) => {
+                if key == Key::KeyL && !test_state.load(Ordering::Relaxed) {
+                    test_state.store(true, Ordering::Relaxed);
+                    simulate(&EventType::KeyPress(Key::ShiftLeft)).unwrap();
+                    return None
+                }
+
+                Some(event)
+            }
+            EventType::KeyRelease(key) => {
+                dbg!(key);
+                if key == Key::KeyL {
+                    test_state.store(false, Ordering::Relaxed);
+                    simulate(&EventType::KeyRelease(Key::ShiftLeft)).unwrap();
+                    return None
+                }
+
+                Some(event)
+            }
+            _ => Some(event)
+        }
+    }).unwrap();
 
     grab(move |event| {
         let mut send_shift_release = false;
@@ -48,41 +78,48 @@ fn main() {
                 }
 
                 let mut movement_keys_state_clone = movement_keys_state.lock().unwrap();
-
+                
                 for (i, movement_key) in movement_keys.iter().enumerate() {
                     // If the key pressed is a movement key and that key is not currently pressed
                     if key == *movement_key && !movement_keys_state_clone[i] {
                         movement_keys_state_clone[i] = true;
                     }
                 }
-
-                // If sprint key just pressed
-                if key == sprint_key && !virtual_sprint_state.load(Ordering::Relaxed) {
-                    virtual_sprint_state.store(true, Ordering::Relaxed);
-                }
-
+                
+                // If sprint key just pressed and at least one movement key is pressed
+                // if key == sprint_key && !virtual_sprint_state.load(Ordering::Relaxed) && movement_keys_state_clone.iter().any(|&v| v == true) {
+                //     virtual_sprint_state.store(true, Ordering::Relaxed);
+                // }
+                // dbg!(&virtual_sprint_state.load(Ordering::Relaxed));
                 return Some(event);
             }
             EventType::KeyRelease(key) => {
+                dbg!(key);
+
                 let mut movement_keys_state_clone = movement_keys_state.lock().unwrap();
 
                 // If any movement key is pressed supress the LeftShift Release event
                 if key == sprint_key && movement_keys_state_clone.iter().any(|&v| v == true) {
+                    virtual_sprint_state.store(true, Ordering::Relaxed);
                     return None;
                 }
 
                 // Check all movement keys if any where released
                 for (i, movement_key) in movement_keys.iter().enumerate() {
+                    
                     // If the key released is a movement key and that key was pressed
                     if key == *movement_key && movement_keys_state_clone[i] {
                         // Save key state being unpressed
                         movement_keys_state_clone[i] = false;
 
+
                         // Check if all are unpressed
                         if movement_keys_state_clone.iter().all(|&v| v == false) {
+                            
                             if virtual_sprint_state.load(Ordering::Relaxed) == true {
                                 // Send relese ShifLeft event
                                 send_shift_release = true;
+                                virtual_sprint_state.store(false, Ordering::Relaxed);
                             }
                         }
                     }
@@ -93,7 +130,8 @@ fn main() {
 
         // Call simulate AFTER lock is dropped
         if send_shift_release {
-            let _ = simulate(&EventType::KeyRelease(Key::ShiftLeft));
+            dbg!("release");
+            simulate(&EventType::KeyRelease(Key::ShiftLeft)).unwrap();
         }
         Some(event)
     })
